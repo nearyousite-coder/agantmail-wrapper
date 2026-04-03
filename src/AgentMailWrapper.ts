@@ -64,6 +64,29 @@ export class AgentMailWrapper {
   }
 
   /**
+   * Validate that a value is a safe identifier (not a URL)
+   */
+  private validateIdentifier(value: string, paramName: string): void {
+    if (typeof value !== 'string' || value.length === 0) {
+      throw new Error(`Invalid ${paramName}: must be a non-empty string`);
+    }
+    // Reject anything that looks like a URL (has scheme)
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+      throw new Error(`Invalid ${paramName}: must not contain URL schemes`);
+    }
+  }
+
+  /**
+   * Validate email addresses
+   */
+  private validateEmail(email: string): void {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      throw new Error(`Invalid email address: ${email}`);
+    }
+  }
+
+  /**
    * Send a new email
    */
   async sendEmail(
@@ -71,8 +94,22 @@ export class AgentMailWrapper {
     options: EmailOptions
   ): Promise<any> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+      
+      const toEmails = Array.isArray(options.to) ? options.to : [options.to];
+      toEmails.forEach(email => this.validateEmail(email));
+      
+      if (options.cc) {
+        const ccEmails = Array.isArray(options.cc) ? options.cc : [options.cc];
+        ccEmails.forEach(email => this.validateEmail(email));
+      }
+      if (options.bcc) {
+        const bccEmails = Array.isArray(options.bcc) ? options.bcc : [options.bcc];
+        bccEmails.forEach(email => this.validateEmail(email));
+      }
+
       const result = await this.agentMail.inboxes.messages.send(mailboxId, {
-        to: Array.isArray(options.to) ? options.to : [options.to],
+        to: toEmails,
         subject: options.subject,
         text: options.text,
         html: options.html,
@@ -95,6 +132,9 @@ export class AgentMailWrapper {
     options: Omit<EmailOptions, 'to' | 'subject'>
   ): Promise<any> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+      this.validateIdentifier(messageId, 'messageId');
+
       const result = await this.agentMail.inboxes.messages.reply(mailboxId, messageId, {
         text: options.text,
         html: options.html,
@@ -117,6 +157,9 @@ export class AgentMailWrapper {
     options: Omit<EmailOptions, 'to' | 'subject'>
   ): Promise<any> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+      this.validateIdentifier(messageId, 'messageId');
+
       const result = await this.agentMail.inboxes.messages.replyAll(mailboxId, messageId, {
         text: options.text,
         html: options.html,
@@ -139,8 +182,14 @@ export class AgentMailWrapper {
     options: Omit<EmailOptions, 'subject'>
   ): Promise<any> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+      this.validateIdentifier(messageId, 'messageId');
+
+      const toEmails = Array.isArray(options.to) ? options.to : [options.to];
+      toEmails.forEach(email => this.validateEmail(email));
+
       const result = await this.agentMail.inboxes.messages.forward(mailboxId, messageId, {
-        to: Array.isArray(options.to) ? options.to : [options.to],
+        to: toEmails,
         text: options.text,
         html: options.html,
         cc: options.cc ? Array.isArray(options.cc) ? options.cc : [options.cc] : undefined,
@@ -161,6 +210,9 @@ export class AgentMailWrapper {
     messageId: string
   ): Promise<void> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+      this.validateIdentifier(messageId, 'messageId');
+
       // Find the thread containing the message
       const threads = await this.getThreads(mailboxId);
       let foundThread = null;
@@ -195,6 +247,9 @@ export class AgentMailWrapper {
     threadId: string
   ): Promise<void> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+      this.validateIdentifier(threadId, 'threadId');
+
       if (!this.agentMail.inboxes.threads.delete) {
         throw new Error('Thread deletion is not supported by the AgentMail SDK.');
       }
@@ -212,6 +267,9 @@ export class AgentMailWrapper {
     messageId: string
   ): Promise<void> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+      this.validateIdentifier(messageId, 'messageId');
+
       await this.agentMail.inboxes.messages.markRead(mailboxId, messageId);
     } catch (error: any) {
       throw new Error(`Failed to mark email as read: ${error.message}`);
@@ -226,6 +284,9 @@ export class AgentMailWrapper {
     messageId: string
   ): Promise<void> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+      this.validateIdentifier(messageId, 'messageId');
+
       await this.agentMail.inboxes.messages.markUnread(mailboxId, messageId);
     } catch (error: any) {
       throw new Error(`Failed to mark email as unread: ${error.message}`);
@@ -245,6 +306,8 @@ export class AgentMailWrapper {
     }
   ): Promise<any[]> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+
       const result = await this.agentMail.inboxes.messages.list(mailboxId, {
         limit: options?.limit,
         offset: options?.offset,
@@ -265,6 +328,9 @@ export class AgentMailWrapper {
     messageId: string
   ): Promise<any> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+      this.validateIdentifier(messageId, 'messageId');
+
       const result = await this.agentMail.inboxes.messages.get(mailboxId, messageId);
       return result;
     } catch (error: any) {
@@ -280,6 +346,8 @@ export class AgentMailWrapper {
     options?: ThreadOptions
   ): Promise<any[]> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+
       const result = await this.agentMail.inboxes.threads.list(mailboxId, {
         limit: options?.limit,
         offset: options?.offset,
@@ -298,6 +366,9 @@ export class AgentMailWrapper {
     threadId: string
   ): Promise<any> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+      this.validateIdentifier(threadId, 'threadId');
+
       const result = await this.agentMail.inboxes.threads.get(mailboxId, threadId);
       return result;
     } catch (error: any) {
@@ -313,6 +384,8 @@ export class AgentMailWrapper {
     options: SearchOptions
   ): Promise<any[]> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+
       const result = await this.agentMail.inboxes.messages.search(mailboxId, {
         query: options.query,
         limit: options.limit,
@@ -334,6 +407,21 @@ export class AgentMailWrapper {
     options: DraftOptions
   ): Promise<any> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+
+      if (options.to) {
+        const toEmails = Array.isArray(options.to) ? options.to : [options.to];
+        toEmails.forEach(email => this.validateEmail(email));
+      }
+      if (options.cc) {
+        const ccEmails = Array.isArray(options.cc) ? options.cc : [options.cc];
+        ccEmails.forEach(email => this.validateEmail(email));
+      }
+      if (options.bcc) {
+        const bccEmails = Array.isArray(options.bcc) ? options.bcc : [options.bcc];
+        bccEmails.forEach(email => this.validateEmail(email));
+      }
+
       const result = await this.agentMail.inboxes.drafts.create(mailboxId, {
         subject: options.subject,
         text: options.text,
@@ -356,6 +444,8 @@ export class AgentMailWrapper {
     options?: { limit?: number; offset?: number }
   ): Promise<any[]> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+
       const result = await this.agentMail.inboxes.drafts.list(mailboxId, {
         limit: options?.limit,
         offset: options?.offset,
@@ -374,6 +464,9 @@ export class AgentMailWrapper {
     draftId: string
   ): Promise<any> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+      this.validateIdentifier(draftId, 'draftId');
+
       const result = await this.agentMail.inboxes.drafts.get(mailboxId, draftId);
       return result;
     } catch (error: any) {
@@ -390,6 +483,22 @@ export class AgentMailWrapper {
     options: Partial<DraftOptions>
   ): Promise<any> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+      this.validateIdentifier(draftId, 'draftId');
+
+      if (options.to) {
+        const toEmails = Array.isArray(options.to) ? options.to : [options.to];
+        toEmails.forEach(email => this.validateEmail(email));
+      }
+      if (options.cc) {
+        const ccEmails = Array.isArray(options.cc) ? options.cc : [options.cc];
+        ccEmails.forEach(email => this.validateEmail(email));
+      }
+      if (options.bcc) {
+        const bccEmails = Array.isArray(options.bcc) ? options.bcc : [options.bcc];
+        bccEmails.forEach(email => this.validateEmail(email));
+      }
+
       const result = await this.agentMail.inboxes.drafts.update(mailboxId, draftId, {
         subject: options.subject,
         text: options.text,
@@ -412,6 +521,9 @@ export class AgentMailWrapper {
     draftId: string
   ): Promise<void> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+      this.validateIdentifier(draftId, 'draftId');
+
       await this.agentMail.inboxes.drafts.delete(mailboxId, draftId);
     } catch (error: any) {
       throw new Error(`Failed to delete draft: ${error.message}`);
@@ -426,6 +538,9 @@ export class AgentMailWrapper {
     draftId: string
   ): Promise<any> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+      this.validateIdentifier(draftId, 'draftId');
+
       const result = await this.agentMail.inboxes.drafts.send(mailboxId, draftId);
       return result;
     } catch (error: any) {
@@ -440,6 +555,8 @@ export class AgentMailWrapper {
     mailboxId: string
   ): Promise<any> {
     try {
+      this.validateIdentifier(mailboxId, 'mailboxId');
+
       const result = await this.agentMail.inboxes.info(mailboxId);
       return result;
     } catch (error: any) {
