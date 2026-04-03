@@ -26,6 +26,40 @@ function extractDate(msg: any): string | undefined {
   return msg.date || msg.received_at || msg.receivedAt || msg.created_at || msg.createdAt || msg.MessageCreatedAt || msg.message_date || msg.timestamp || undefined;
 }
 
+/**
+ * Validate that a value is a safe identifier (not a URL)
+ */
+function validateIdentifier(value: string, paramName: string): string {
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new Error(`Invalid ${paramName}: must be a non-empty string`);
+  }
+  // Reject anything that looks like a URL (has scheme)
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+    throw new Error(`Invalid ${paramName}: must not contain URL schemes`);
+  }
+  // Return the validated value
+  return value;
+}
+
+/**
+ * Validate email address
+ */
+function validateEmail(email: string): string {
+  email = email.trim();
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) {
+    throw new Error(`Invalid email address: ${email}`);
+  }
+  return email;
+}
+
+/**
+ * Validate and sanitize emails array
+ */
+function validateEmails(emails: string[]): string[] {
+  return emails.map(email => validateEmail(email));
+}
+
 program
   .name('agentmail')
   .description('CLI tool for sending and managing emails via AgentMail')
@@ -47,15 +81,21 @@ program
     try {
       const mail = createAgentMailWrapper();
 
+      // Validate inputs
+      const mailboxId = validateIdentifier(options.mailbox, 'mailbox');
+      const toEmails = validateEmails(options.to);
+      const ccEmails = options.cc ? validateEmails(options.cc) : undefined;
+      const bccEmails = options.bcc ? validateEmails(options.bcc) : undefined;
+
       const emailOptions: any = {
-        to: options.to,
+        to: toEmails,
         subject: options.subject,
       };
 
       if (options.body) emailOptions.text = options.body;
       if (options.html) emailOptions.html = options.html;
-      if (options.cc) emailOptions.cc = options.cc;
-      if (options.bcc) emailOptions.bcc = options.bcc;
+      if (ccEmails) emailOptions.cc = ccEmails;
+      if (bccEmails) emailOptions.bcc = bccEmails;
 
       if (options.attachment) {
         const fs = await import('fs');
@@ -68,7 +108,7 @@ program
         }];
       }
 
-      const result = await mail.sendEmail(options.mailbox, emailOptions);
+      const result = await mail.sendEmail(mailboxId, emailOptions);
       console.log('✓ Email sent successfully!');
       console.log(`Message ID: ${result.messageId || result.id || 'N/A'}`);
     } catch (error: any) {
@@ -88,7 +128,9 @@ program
   .action(async (options) => {
     try {
       const mail = createAgentMailWrapper();
-      const emails = await mail.getEmails(options.mailbox, {
+      const mailboxId = validateIdentifier(options.mailbox, 'mailbox');
+      
+      const emails = await mail.getEmails(mailboxId, {
         limit: parseInt(options.limit),
         folder: options.folder,
         unreadOnly: options.unread,
@@ -120,7 +162,10 @@ program
   .action(async (options) => {
     try {
       const mail = createAgentMailWrapper();
-      const email = await mail.getEmail(options.mailbox, options.id);
+      const mailboxId = validateIdentifier(options.mailbox, 'mailbox');
+      const messageId = validateIdentifier(options.id, 'messageId');
+      
+      const email = await mail.getEmail(mailboxId, messageId);
 
       console.log('\n=== Email Details ===');
       console.log(`From: ${formatSender(email.from)}`);
@@ -149,7 +194,9 @@ program
   .action(async (options) => {
     try {
       const mail = createAgentMailWrapper();
-      const results = await mail.searchEmails(options.mailbox, {
+      const mailboxId = validateIdentifier(options.mailbox, 'mailbox');
+      
+      const results = await mail.searchEmails(mailboxId, {
         query: options.query,
         limit: parseInt(options.limit),
       });
@@ -184,12 +231,18 @@ program
   .action(async (options) => {
     try {
       const mail = createAgentMailWrapper();
-      const replyOptions :any = {
+      const mailboxId = validateIdentifier(options.mailbox, 'mailbox');
+      const messageId = validateIdentifier(options.id, 'messageId');
+      const ccEmails = options.cc ? validateEmails(options.cc) : undefined;
+      const bccEmails = options.bcc ? validateEmails(options.bcc) : undefined;
+      
+      const replyOptions: any = {
         text: options.body,
         html: options.html,
-        cc: options.cc,
-        bcc: options.bcc,
       };
+      if (ccEmails) replyOptions.cc = ccEmails;
+      if (bccEmails) replyOptions.bcc = bccEmails;
+      
       if (options.attachment) {
         const fs = await import('fs');
         const path = await import('path');
@@ -200,7 +253,7 @@ program
           content,
         }];
       }
-      const result = await mail.replyToEmail(options.mailbox, options.id, replyOptions);
+      const result = await mail.replyToEmail(mailboxId, messageId, replyOptions);
       console.log('✓ Reply sent successfully!');
       console.log(`Message ID: ${result.messageId || result.id || 'N/A'}`);
     } catch (error: any) {
@@ -223,12 +276,18 @@ program
   .action(async (options) => {
     try {
       const mail = createAgentMailWrapper();
-      const replyOptions :any = {
+      const mailboxId = validateIdentifier(options.mailbox, 'mailbox');
+      const messageId = validateIdentifier(options.id, 'messageId');
+      const ccEmails = options.cc ? validateEmails(options.cc) : undefined;
+      const bccEmails = options.bcc ? validateEmails(options.bcc) : undefined;
+      
+      const replyOptions: any = {
         text: options.body,
         html: options.html,
-        cc: options.cc,
-        bcc: options.bcc,
       };
+      if (ccEmails) replyOptions.cc = ccEmails;
+      if (bccEmails) replyOptions.bcc = bccEmails;
+      
       if (options.attachment) {
         const fs = await import('fs');
         const path = await import('path');
@@ -239,7 +298,7 @@ program
           content,
         }];
       }
-      const result = await mail.replyAllToEmail(options.mailbox, options.id, replyOptions);
+      const result = await mail.replyAllToEmail(mailboxId, messageId, replyOptions);
       console.log('✓ Reply-all sent successfully!');
       console.log(`Message ID: ${result.messageId || result.id || 'N/A'}`);
     } catch (error: any) {
@@ -259,10 +318,13 @@ program
   .action(async (options) => {
     try {
       const mail = createAgentMailWrapper();
-      const draft = await mail.createDraft(options.mailbox, {
+      const mailboxId = validateIdentifier(options.mailbox, 'mailbox');
+      const toEmails = options.to ? validateEmails(options.to) : undefined;
+      
+      const draft = await mail.createDraft(mailboxId, {
         subject: options.subject,
         text: options.body,
-        to: options.to,
+        to: toEmails,
       });
       console.log('✓ Draft created successfully!');
       console.log(`Draft ID: ${draft.id || draft.draftId || 'N/A'}`);
@@ -279,7 +341,9 @@ program
   .action(async (options) => {
     try {
       const mail = createAgentMailWrapper();
-      const drafts = await mail.getDrafts(options.mailbox);
+      const mailboxId = validateIdentifier(options.mailbox, 'mailbox');
+      
+      const drafts = await mail.getDrafts(mailboxId);
 
       if (drafts.length === 0) {
         console.log('No drafts found.');
@@ -305,7 +369,10 @@ program
   .action(async (options) => {
     try {
       const mail = createAgentMailWrapper();
-      const sentMessage = await mail.sendDraft(options.mailbox, options.id);
+      const mailboxId = validateIdentifier(options.mailbox, 'mailbox');
+      const draftId = validateIdentifier(options.id, 'draftId');
+      
+      const sentMessage = await mail.sendDraft(mailboxId, draftId);
       console.log('✓ Draft sent successfully!');
       console.log(`Sent Message ID: ${sentMessage.messageId || sentMessage.id || 'N/A'}`);
     } catch (error: any) {
@@ -329,13 +396,20 @@ program
   .action(async (options) => {
     try {
       const mail = createAgentMailWrapper();
+      const mailboxId = validateIdentifier(options.mailbox, 'mailbox');
+      const messageId = validateIdentifier(options.id, 'messageId');
+      const toEmails = validateEmails(options.to);
+      const ccEmails = options.cc ? validateEmails(options.cc) : undefined;
+      const bccEmails = options.bcc ? validateEmails(options.bcc) : undefined;
+      
       const forwardOptions: any = {
-        to: options.to,
+        to: toEmails,
         text: options.body,
         html: options.html,
-        cc: options.cc,
-        bcc: options.bcc,
       };
+      if (ccEmails) forwardOptions.cc = ccEmails;
+      if (bccEmails) forwardOptions.bcc = bccEmails;
+      
       if (options.attachment) {
         const fs = await import('fs');
         const path = await import('path');
@@ -346,7 +420,7 @@ program
           content,
         }];
       }
-      const result = await mail.forwardEmail(options.mailbox, options.id, forwardOptions);
+      const result = await mail.forwardEmail(mailboxId, messageId, forwardOptions);
       console.log('✓ Email forwarded successfully!');
       console.log(`Message ID: ${result.messageId || result.id || 'N/A'}`);
     } catch (error: any) {
@@ -364,7 +438,10 @@ program
   .action(async (options) => {
     try {
       const mail = createAgentMailWrapper();
-      await mail.deleteEmail(options.mailbox, options.id);
+      const mailboxId = validateIdentifier(options.mailbox, 'mailbox');
+      const messageId = validateIdentifier(options.id, 'messageId');
+      
+      await mail.deleteEmail(mailboxId, messageId);
       console.log('✓ Thread containing the email deleted successfully!');
     } catch (error: any) {
       console.error('✗ Failed to delete email/thread:', error.message);
@@ -381,7 +458,10 @@ program
   .action(async (options) => {
     try {
       const mail = createAgentMailWrapper();
-      await mail.markRead(options.mailbox, options.id);
+      const mailboxId = validateIdentifier(options.mailbox, 'mailbox');
+      const messageId = validateIdentifier(options.id, 'messageId');
+      
+      await mail.markRead(mailboxId, messageId);
       console.log('✓ Email marked as read!');
     } catch (error: any) {
       console.error('✗ Failed to mark email as read:', error.message);
@@ -398,7 +478,10 @@ program
   .action(async (options) => {
     try {
       const mail = createAgentMailWrapper();
-      await mail.markUnread(options.mailbox, options.id);
+      const mailboxId = validateIdentifier(options.mailbox, 'mailbox');
+      const messageId = validateIdentifier(options.id, 'messageId');
+      
+      await mail.markUnread(mailboxId, messageId);
       console.log('✓ Email marked as unread!');
     } catch (error: any) {
       console.error('✗ Failed to mark email as unread:', error.message);
