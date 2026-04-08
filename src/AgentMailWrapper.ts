@@ -108,6 +108,10 @@ export class AgentMailWrapper {
         bccEmails.forEach(email => this.validateEmail(email));
       }
 
+      if (options.text) {
+        options.text = options.text.replace(/\\n/g, '\n');
+      }
+
       const result = await this.agentMail.inboxes.messages.send(mailboxId, {
         to: toEmails,
         subject: options.subject,
