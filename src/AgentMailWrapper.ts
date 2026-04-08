@@ -107,7 +107,6 @@ export class AgentMailWrapper {
         const bccEmails = Array.isArray(options.bcc) ? options.bcc : [options.bcc];
         bccEmails.forEach(email => this.validateEmail(email));
       }
-
       if (options.text) {
         options.text = options.text.replace(/\\n/g, '\n');
       }
@@ -138,6 +137,9 @@ export class AgentMailWrapper {
     try {
       this.validateIdentifier(mailboxId, 'mailboxId');
       this.validateIdentifier(messageId, 'messageId');
+      if (options.text) {
+        options.text = options.text.replace(/\\n/g, '\n');
+      }
 
       const result = await this.agentMail.inboxes.messages.reply(mailboxId, messageId, {
         text: options.text,
@@ -163,6 +165,9 @@ export class AgentMailWrapper {
     try {
       this.validateIdentifier(mailboxId, 'mailboxId');
       this.validateIdentifier(messageId, 'messageId');
+      if (options.text) {
+        options.text = options.text.replace(/\\n/g, '\n');
+      }
 
       const result = await this.agentMail.inboxes.messages.replyAll(mailboxId, messageId, {
         text: options.text,
@@ -191,6 +196,9 @@ export class AgentMailWrapper {
 
       const toEmails = Array.isArray(options.to) ? options.to : [options.to];
       toEmails.forEach(email => this.validateEmail(email));
+      if (options.text) {
+        options.text = options.text.replace(/\\n/g, '\n');
+      }
 
       const result = await this.agentMail.inboxes.messages.forward(mailboxId, messageId, {
         to: toEmails,
@@ -425,7 +433,9 @@ export class AgentMailWrapper {
         const bccEmails = Array.isArray(options.bcc) ? options.bcc : [options.bcc];
         bccEmails.forEach(email => this.validateEmail(email));
       }
-
+      if (options.text) {
+        options.text = options.text.replace(/\\n/g, '\n');
+      }
       const result = await this.agentMail.inboxes.drafts.create(mailboxId, {
         subject: options.subject,
         text: options.text,
@@ -501,6 +511,9 @@ export class AgentMailWrapper {
       if (options.bcc) {
         const bccEmails = Array.isArray(options.bcc) ? options.bcc : [options.bcc];
         bccEmails.forEach(email => this.validateEmail(email));
+      }
+      if (options.text) {
+        options.text = options.text.replace(/\\n/g, '\n');
       }
 
       const result = await this.agentMail.inboxes.drafts.update(mailboxId, draftId, {
